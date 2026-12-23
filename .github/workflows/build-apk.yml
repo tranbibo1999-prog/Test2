@@ -11,7 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Uses the highest-numbered Resources##.zip, otherwise unpacked source
       - name: Prepare source
         run: |
           zip=$(ls Resources*.zip 2>/dev/null | sort -V | tail -n 1)
