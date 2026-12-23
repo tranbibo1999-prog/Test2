@@ -1,1 +1,51 @@
+name: Build SNM Audio APK
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Uses the highest-numbered Resources##.zip, otherwise unpacked source
+      - name: Prepare source
+        run: |
+          zip=$(ls Resources*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$zip" ]; then
+            echo "Using: $zip"
+            mkdir -p build_src && unzip -q "$zip" -d build_src
+            settings=$(find build_src -name settings.gradle.kts | head -n 1)
+          else
+            settings=$(find . -name settings.gradle.kts | head -n 1)
+          fi
+          if [ -z "$settings" ]; then
+            echo "::error::settings.gradle.kts not found"
+            exit 1
+          fi
+          echo "SRC=$(dirname "$settings")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Build debug APK
+        run: gradle --no-daemon -p "$SRC" :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SNMAudio-debug-apk
+          path: ${{ env.SRC }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
